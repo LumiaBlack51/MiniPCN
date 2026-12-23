@@ -104,7 +104,7 @@ static Status parse_top_level(ParserState *state, CstNode **out)
     const TokenType type = current->type;
     Status status;
     CstNode *top = cst_create("TopLevel", parser_position(state));
-    if (type == TOK_CHAR || type == TOK_NUM || type == TOK_STRING || type == TOK_VOID)
+    if (starts_top_level(type))
     {
         status = parse_child(state, top, parse_all_type);
         if (status != STATUS_OK)
@@ -141,7 +141,7 @@ static Status parse_more_top_levels(ParserState *state, CstNode **out)
     const TokenType type = current->type;
     Status status;
     CstNode *top = cst_create("MoreTopLevels", parser_position(state));
-    if (type == TOK_CHAR || type == TOK_NUM || type == TOK_STRING || type == TOK_VOID)
+    if (starts_top_level(type))
     {
         status = parse_child(state, top, parse_top_level);
         if (status != STATUS_OK)
@@ -174,16 +174,9 @@ static Status parse_more_top_levels(ParserState *state, CstNode **out)
 static Status parse_all_type(ParserState *state, CstNode **out)
 {
     TokenType type = parser_peek(state)->type;
-    switch (type)
+    if (!starts_top_level(type))
     {
-        case TOK_NUM:
-        case TOK_CHAR:
-        case TOK_STRING:
-        case TOK_VOID:
-            break;
-        default:
-            return diagnostic_set(&state->diag, DIAG_SYNTAX, parser_position(state),
-                                  "expected a type");
+        return diagnostic_set(&state->diag, DIAG_SYNTAX, parser_position(state), "expected a type");
     }
     CstNode *all_type = cst_create("AllType", parser_position(state));
     Status status = cst_expect(state, all_type, type, "expected a type");
@@ -298,7 +291,7 @@ static Status parse_dimension(ParserState *state, CstNode **out)
 static Status parse_base_type(ParserState *state, CstNode **out)
 {
     TokenType type = parser_peek(state)->type;
-    if (type != TOK_NUM && type != TOK_CHAR && type != TOK_STRING)
+    if (!starts_declaration(type))
     {
         return diagnostic_set(&state->diag, DIAG_SYNTAX, parser_position(state),
                               "expected num, char or string");
