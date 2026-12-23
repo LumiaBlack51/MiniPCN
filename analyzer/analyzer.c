@@ -1,7 +1,6 @@
 #include "analyzer/analyzer.h"
 
 #include <string.h>
-#include <math.h>
 
 Status analyzer_run(AnalyzerState *state)
 {
@@ -38,7 +37,8 @@ Status analyzer_open_scope(AnalyzerState *state, const char *label)
     if (backup == NULL)
     {
         state->global = state->current;
-    }else
+    }
+    else
     {
         list_append(backup->children, state->current);
     }
@@ -48,9 +48,12 @@ Status analyzer_open_scope(AnalyzerState *state, const char *label)
 
 Status analyzer_close_scope(AnalyzerState *state)
 {
-    (void)state;
-    /* TODO: analyzer_close_scope */
-    return STATUS_NOT_IMPLEMENTED;
+    if (state && state->current)
+    {
+        state->current = state->current->parent;
+        return STATUS_OK;
+    }
+    return STATUS_ERROR;
 }
 
 Status analyzer_insert(AnalyzerState *state, Symbol *symbol)
@@ -119,11 +122,22 @@ Status analyzer_lookup_local(const Scope *scope, const char *name, Symbol **out)
 
 Status analyzer_lookup(AnalyzerState *state, const char *name, Symbol **out)
 {
-    (void)state;
-    (void)name;
-    (void)out;
-    /* TODO: analyzer_lookup */
-    return STATUS_NOT_IMPLEMENTED;
+    if (!state || !state->current || !name || !out)
+    {
+        return STATUS_ERROR;
+    }
+
+    for (const Scope *scope = state->current; scope; scope = scope->parent)
+    {
+        Status status = analyzer_lookup_local(scope, name, out);
+        if (status != STATUS_OK || *out)
+        {
+            return status;
+        }
+    }
+
+    *out = NULL;
+    return STATUS_OK;
 }
 
 Status analyzer_build_symbols(AnalyzerState *state)
