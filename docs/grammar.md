@@ -40,7 +40,15 @@ Declaration → BaseType ID Dimension ';'
 BaseType    → num | char | string
 ```
 
+FIRST(ParaList) = void | NULL | num | char | string
+FIRST(RestParaList) = , | NULL
+FIRST(Declaration) = num | char | string
+FIRST(BaseType) = num | char | string
 
+FOLLOW(ParaList) = )
+FOLLOW(RestParaList) = )
+FOLLOW(Declaration) = num | char | string | } | - | ID | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | TOK_IF | TOK_WHILE | TOK_FOR | TOK_DO | { | TOK_BREAK | TOK_RETURN | ;
+FOLLOW(BaseType) = ID
 
 ## 3. 基本表达式、函数调用和下标
 
