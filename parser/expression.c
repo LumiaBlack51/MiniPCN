@@ -158,9 +158,9 @@ static Status parse_level(ParserState *state, CstNode **out, const char *name, P
 }
 
 /* Preserve the right-recursive CST even for left-associative operators. */
-static Status parse_binary_tail(ParserState *state, CstNode **out, const char *name,
-                                bool (*accepts)(TokenType), ParseRule operand,
-                                bool (*follows)(TokenType))
+Status parse_binary_tail(ParserState *state, CstNode **out, const char *name,
+                         bool (*accepts)(TokenType), ParseRule operand,
+                         bool (*follows)(TokenType))
 {
     CstNode *root = cst_create(name, parser_position(state));
     CstNode *tail = root;

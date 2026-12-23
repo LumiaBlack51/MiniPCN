@@ -12,6 +12,10 @@ typedef Status (*ParseRule)(ParserState *state, CstNode **out);
 Status parse_child(ParserState *state, CstNode *parent, ParseRule parse);
 /* Transfer a finished node to *out, or discard its partial tree on failure. */
 Status finish_rule(CstNode *node, CstNode **out, Status status);
+/* Parse an operator/operand sequence into a chain ending in an empty tail. */
+Status parse_binary_tail(ParserState *state, CstNode **out, const char *name,
+                         bool (*accepts)(TokenType), ParseRule operand,
+                         bool (*follows)(TokenType));
 
 /* Declaration, statement and expression rules shared between parser modules. */
 Status parse_declaration_cst(ParserState *state, CstNode **out);

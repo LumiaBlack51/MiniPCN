@@ -1,5 +1,8 @@
 #include "analyzer/analyzer.h"
 
+#include <string.h>
+#include <math.h>
+
 Status analyzer_run(AnalyzerState *state)
 {
     (void)state;
@@ -9,11 +12,18 @@ Status analyzer_run(AnalyzerState *state)
 
 Status analyzer_hash(const char *name, size_t capacity, size_t *out)
 {
-    (void)name;
-    (void)capacity;
-    (void)out;
-    /* TODO: analyzer_hash */
-    return STATUS_NOT_IMPLEMENTED;
+    if (!name || !out || capacity < 1)
+    {
+        return STATUS_ERROR;
+    }
+    const size_t len = strlen(name);
+    unsigned long long int total = 0;
+    for (size_t i = 0; i < len; ++i)
+    {
+        total = total * 37 + (unsigned char)name[i];
+    }
+    *out = total % capacity;
+    return STATUS_OK;
 }
 
 Status analyzer_open_scope(AnalyzerState *state, const char *label)
@@ -41,11 +51,45 @@ Status analyzer_insert(AnalyzerState *state, Symbol *symbol)
 
 Status analyzer_lookup_local(const Scope *scope, const char *name, Symbol **out)
 {
-    (void)scope;
-    (void)name;
-    (void)out;
-    /* TODO: analyzer_lookup_local */
-    return STATUS_NOT_IMPLEMENTED;
+    if (!scope || !name || !out)
+        return STATUS_ERROR;
+    size_t hash;
+    Status status = analyzer_hash(name, scope->capacity, &hash);
+    if (status != STATUS_OK)
+    {
+        return status;
+    }
+    if (!(scope->slots))
+    {
+        goto notfound;
+    }
+    if (!(scope->slots[hash]))
+        goto notfound;
+    const ListNode *pos = list_first(scope->slots[hash]);
+
+    bool found = false;
+    Symbol *symbol = list_item(pos);
+    while (pos)
+    {
+        if (strcmp(symbol->name, name) == 0)
+        {
+            found = true;
+            break;
+        }
+        pos = list_next(pos);
+        symbol = list_item(pos);
+    }
+    if (found)
+    {
+        *out = symbol;
+    }
+    else
+    {
+    notfound:
+        *out = NULL;
+    }
+
+    return STATUS_OK;
 }
 
 Status analyzer_lookup(AnalyzerState *state, const char *name, Symbol **out)
