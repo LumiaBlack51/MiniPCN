@@ -3,6 +3,11 @@
 #include <assert.h>
 #include <stdlib.h>
 
+static void destroy_bucket(void *item)
+{
+    list_destroy(item);
+}
+
 Scope *scope_create(const char *name, size_t capacity)
 {
     assert(capacity > 0);
@@ -13,6 +18,18 @@ Scope *scope_create(const char *name, size_t capacity)
     scope->children = list_create(scope_destroy);
     scope->symbols = list_create(symbol_destroy);
     return scope;
+}
+
+List *scope_ensure_bucket(Scope *scope, size_t index)
+{
+    assert(scope && index < scope->capacity);
+    assert(!scope->destroy_slot || scope->destroy_slot == destroy_bucket);
+    if (!scope->slots[index])
+    {
+        scope->slots[index] = list_create(NULL);
+    }
+    scope->destroy_slot = destroy_bucket;
+    return scope->slots[index];
 }
 
 void scope_destroy(void *item)

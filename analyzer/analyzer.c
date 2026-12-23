@@ -28,10 +28,22 @@ Status analyzer_hash(const char *name, size_t capacity, size_t *out)
 
 Status analyzer_open_scope(AnalyzerState *state, const char *label)
 {
-    (void)state;
-    (void)label;
-    /* TODO: analyzer_open_scope */
-    return STATUS_NOT_IMPLEMENTED;
+    Scope *backup = state->current;
+    state->current = scope_create(label, state->capacity);
+    if (!state->current)
+    {
+        scope_destroy(state->current);
+        return STATUS_ERROR;
+    }
+    if (backup == NULL)
+    {
+        state->global = state->current;
+    }else
+    {
+        list_append(backup->children, state->current);
+    }
+    state->current->parent = backup;
+    return STATUS_OK;
 }
 
 Status analyzer_close_scope(AnalyzerState *state)
@@ -43,10 +55,23 @@ Status analyzer_close_scope(AnalyzerState *state)
 
 Status analyzer_insert(AnalyzerState *state, Symbol *symbol)
 {
-    (void)state;
-    (void)symbol;
-    /* TODO: analyzer_insert */
-    return STATUS_NOT_IMPLEMENTED;
+    if (!state || !symbol || !(state->current))
+        return STATUS_ERROR;
+    size_t hash;
+    Status status = analyzer_hash(symbol->name, state->current->capacity, &hash);
+    if (status != STATUS_OK)
+        return STATUS_ERROR;
+    if (!(state->current->slots))
+        return STATUS_ERROR;
+    Symbol *temp = NULL;
+    analyzer_lookup_local(state->current, symbol->name, &temp);
+    if (temp)
+        return STATUS_ERROR;
+    List *bucket = scope_ensure_bucket(state->current, hash);
+    list_append(bucket, symbol);
+    symbol->owner = state->current;
+    list_append(state->current->symbols, symbol);
+    return STATUS_OK;
 }
 
 Status analyzer_lookup_local(const Scope *scope, const char *name, Symbol **out)

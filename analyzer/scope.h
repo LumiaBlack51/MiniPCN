@@ -41,6 +41,8 @@ typedef struct Symbol
 
 /* Create an unattached scope with copied name and positive capacity. */
 Scope *scope_create(const char *name, size_t capacity);
+/* Return a scope-owned bucket list that borrows its symbols. */
+List *scope_ensure_bucket(Scope *scope, size_t index);
 /* Release a scope with its owned tables and children. NULL is safe. */
 void scope_destroy(void *item);
 /* Create an unattached symbol. Copy name and take ownership of type. */
