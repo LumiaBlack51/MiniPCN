@@ -28,6 +28,28 @@ static TreeNode *program_tree(void)
     return root;
 }
 
+static const TokenSpec variables[] = {
+    {TOK_NUM, "num", 1, 1},     {TOK_ID, "x", 1, 5},        {TOK_SEMICOLON, ";", 1, 6},
+    {TOK_CHAR, "char", 2, 1},   {TOK_ID, "grid", 2, 6},     {TOK_LBRACKET, "[", 2, 10},
+    {TOK_INTEGER, "03", 2, 11}, {TOK_RBRACKET, "]", 2, 13}, {TOK_LBRACKET, "[", 2, 14},
+    {TOK_INTEGER, "4", 2, 15},  {TOK_RBRACKET, "]", 2, 16}, {TOK_SEMICOLON, ";", 2, 17},
+    {TOK_EOF, "", 2, 18}};
+
+static TreeNode *variables_tree(void)
+{
+    TreeNode *root = make_node(NODE_PROGRAM, "", 1);
+    tree_add(root, make_typed(NODE_VARIABLE, "x", 1, TYPE_NUM));
+    TreeNode *grid = tree_add(root, make_node(NODE_VARIABLE, "grid", 2));
+    grid->type = type_create(TYPE_CHAR, 2, (size_t[]){3, 4});
+    return root;
+}
+
+static const TokenSpec bad_parameter[] = {{TOK_VOID, "void", 1, 1}, {TOK_ID, "f", 1, 6},
+                                          {TOK_LPAREN, "(", 1, 7},  {TOK_NUM, "num", 1, 8},
+                                          {TOK_ID, "x", 1, 12},     {TOK_COMMA, ",", 1, 13},
+                                          {TOK_RPAREN, ")", 1, 14}, {TOK_LBRACE, "{", 1, 16},
+                                          {TOK_RBRACE, "}", 1, 17}, {TOK_EOF, "", 1, 18}};
+
 static const TokenSpec subtraction[] = {{TOK_ID, "a", 1, 1}, {TOK_MINUS, "-", 1, 2},
                                         {TOK_ID, "b", 1, 3}, {TOK_MINUS, "-", 1, 4},
                                         {TOK_ID, "c", 1, 5}, {TOK_EOF, "", 1, 6}};
@@ -92,6 +114,8 @@ static const TokenSpec missing_braces[] = {
 
 static const ParseCase cases[] = {
     CASE(function_array, program, COUNT(program), false, DIAG_NONE, program_tree),
+    CASE(variables, variables, COUNT(variables), false, DIAG_NONE, variables_tree),
+    CASE(parameter_trailing_comma, bad_parameter, COUNT(bad_parameter), false, DIAG_SYNTAX, NULL),
     CASE(subtraction, subtraction, COUNT(subtraction), true, DIAG_NONE, subtraction_tree),
     CASE(assignment, assignment, COUNT(assignment), true, DIAG_NONE, assignment_tree),
     CASE(mixed, mixed, COUNT(mixed), true, DIAG_NONE, mixed_tree),

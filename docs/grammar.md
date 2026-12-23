@@ -64,6 +64,22 @@ Index -> [ Expression ] RestIndex | NULL
 RestIndex -> [ Expression ] RestIndex | NULL
 ```
 
+这里用 ε 表示空串（CFG 中的 NULL），∅ 表示空集合。当前文法用 `ID CALLINDEX` 解析调用，独立规则 `Call` 没有被其他规则引用，所以它的 FOLLOW 为空集合。
+
+```
+FIRST(Primary) = ID | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER
+FIRST(Call) = ID
+FIRST(ArgList) = ID | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | - | ε
+FIRST(RestArguments) = , | ε
+FIRST(RestIndex) = [ | ε
+
+FOLLOW(Primary) = ; | ) | , | ] | - | + | * | / | // | < | <= | > | >= | == | != | =
+FOLLOW(Call) = ∅
+FOLLOW(ArgList) = )
+FOLLOW(RestArguments) = )
+FOLLOW(RestIndex) = ; | ) | , | ] | - | + | * | / | // | < | <= | > | >= | == | != | =
+```
+
 ## 4. 运算符优先级和赋值
 
 对应 `parse_expression` 的各个优先级层。可以选 `AssignTail` 和 `RestTerm` 来推导，用 `a = b = c` 和 `a - b - c` 检查生成的树分别向右和向左结合。
@@ -80,6 +96,28 @@ RestTerm -> + Term RestTerm | - Term RestTerm | NULL
 Term -> Factor RestFactor
 RestFactor -> * Factor RestFactor | / Factor RestFactor | // Factor RestFactor | NULL
 Factor -> - Factor | Primary
+```
+
+```
+FIRST(Expression) = ID | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | -
+FIRST(Equality) = ID | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | -
+FIRST(RestLogic) = == | != | ε
+FIRST(Logic) = ID | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | -
+FIRST(RestRelation) = < | <= | > | >= | ε
+FIRST(Relation) = ID | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | -
+FIRST(Term) = ID | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | -
+FIRST(RestFactor) = * | / | // | ε
+FIRST(Factor) = ID | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | -
+
+FOLLOW(Expression) = ; | ) | , | ]
+FOLLOW(Equality) = ; | ) | , | ] | =
+FOLLOW(RestLogic) = ; | ) | , | ] | =
+FOLLOW(Logic) = ; | ) | , | ] | == | != | =
+FOLLOW(RestRelation) = ; | ) | , | ] | == | != | =
+FOLLOW(Relation) = ; | ) | , | ] | < | <= | > | >= | == | != | =
+FOLLOW(Term) = ; | ) | , | ] | - | + | < | <= | > | >= | == | != | =
+FOLLOW(RestFactor) = ; | ) | , | ] | - | + | < | <= | > | >= | == | != | =
+FOLLOW(Factor) = ; | ) | , | ] | - | + | * | / | // | < | <= | > | >= | == | != | =
 ```
 
 ## 5. 块和语句
@@ -99,4 +137,30 @@ DoWhileStatement -> TOK_DO Block TOK_WHILE ( Expression ) ;
 BreakStatement -> TOK_BREAK ;
 ReturnStatement -> TOK_RETURN ReturnValue ;
 ReturnValue -> Expression | NULL
+```
+
+```
+FIRST(Block) = {
+FIRST(Statement) = ID | ; | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | - | { | TOK_IF | TOK_WHILE | TOK_DO | TOK_FOR | TOK_BREAK | TOK_RETURN
+FIRST(ExpressionStatement) = ID | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | -
+FIRST(Ifstatement) = TOK_IF
+FIRST(IfTail) = elif | else | ε
+FIRST(WhileStatement) = TOK_WHILE
+FIRST(ForStatement) = TOK_FOR
+FIRST(DoWhileStatement) = TOK_DO
+FIRST(BreakStatement) = TOK_BREAK
+FIRST(ReturnStatement) = TOK_RETURN
+FIRST(ReturnValue) = ID | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | - | ε
+
+FOLLOW(Block) = num | char | string | void | EOF | ID | ; | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | - | { | } | TOK_IF | elif | else | TOK_WHILE | TOK_DO | TOK_FOR | TOK_BREAK | TOK_RETURN
+FOLLOW(Statement) = num | char | string | ID | ; | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | - | { | } | TOK_IF | TOK_WHILE | TOK_DO | TOK_FOR | TOK_BREAK | TOK_RETURN
+FOLLOW(ExpressionStatement) = num | char | string | ID | ; | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | - | { | } | TOK_IF | TOK_WHILE | TOK_DO | TOK_FOR | TOK_BREAK | TOK_RETURN
+FOLLOW(Ifstatement) = num | char | string | ID | ; | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | - | { | } | TOK_IF | TOK_WHILE | TOK_DO | TOK_FOR | TOK_BREAK | TOK_RETURN
+FOLLOW(IfTail) = num | char | string | ID | ; | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | - | { | } | TOK_IF | TOK_WHILE | TOK_DO | TOK_FOR | TOK_BREAK | TOK_RETURN
+FOLLOW(WhileStatement) = num | char | string | ID | ; | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | - | { | } | TOK_IF | TOK_WHILE | TOK_DO | TOK_FOR | TOK_BREAK | TOK_RETURN
+FOLLOW(ForStatement) = num | char | string | ID | ; | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | - | { | } | TOK_IF | TOK_WHILE | TOK_DO | TOK_FOR | TOK_BREAK | TOK_RETURN
+FOLLOW(DoWhileStatement) = num | char | string | ID | ; | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | - | { | } | TOK_IF | TOK_WHILE | TOK_DO | TOK_FOR | TOK_BREAK | TOK_RETURN
+FOLLOW(BreakStatement) = num | char | string | ID | ; | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | - | { | } | TOK_IF | TOK_WHILE | TOK_DO | TOK_FOR | TOK_BREAK | TOK_RETURN
+FOLLOW(ReturnStatement) = num | char | string | ID | ; | ( | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER | - | { | } | TOK_IF | TOK_WHILE | TOK_DO | TOK_FOR | TOK_BREAK | TOK_RETURN
+FOLLOW(ReturnValue) = ;
 ```

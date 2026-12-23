@@ -23,9 +23,9 @@ ctest --test-dir build -R '^exercise[.]scanner[.]keyword_(exact|prefix|case)$' -
 | --- | --- | --- |
 | `common/` | 链表、内存、文件、诊断、Token、类型和树节点 | 可直接调用 |
 | `scanner/` | `cursor.c` 的字节游标与位置维护 | `scanner.c` 的 `scanner_keyword`、各识别函数、`scanner_run` |
-| `parser/` | `cursor.c` 的 Token 游标 | `parser.c` 的 `parser_run`、`parse_program`、`parse_declaration`、`parse_statement`、`parse_expression` |
+| `parser/` | `parser.c` 解析声明，`expression.c` 和 `statement.c` 解析表达式和语句，`ast.c` 将 CST 转成 AST | `exercises.c` 中的 `CALLINDEX`、`Index`、`RestTerm`、`AssignTail` 和 `BlockBody` |
 | `analyzer/` | `scope.c` 的数据容器和打印，`state.c` 的状态和诊断 | `analyzer.c` 的 `analyzer_hash`、插入、查找、作用域操作、建表、各项检查和 `analyzer_run` |
-| `docs/` | 空白的 `automata.md` 和 `grammar.md` | 自动机、文法及相关推导 |
+| `docs/` | `dfa/`、`grammar.md`、`ll1/ll1.xlsx` | 补齐五条练习规则的 FIRST、FOLLOW 和 LL(1) 表中标黄的行 |
 | `examples/` | 最小程序、规范第 6 节示例和三个阶段的错误样例 | 可添加自己的源文件 |
 | `tests/` | 夹具、比较工具、独立阶段测试和集成测试 | 可扩展用例 |
 | `main.c`、`pipeline.c` | 命令行、阶段调用、结果展示和资源释放 | 可直接调用 |
@@ -63,7 +63,8 @@ ctest --test-dir build -R '^exercise[.]analyzer[.]collision$' -V
 ## 接口与所有权
 
 - 位置从 1 行 1 列开始。游标按字节前进，制表符占一列，LF 完成换行，因此 CRLF 只换一次行。字符游标用 C 的 `EOF` 表示越界。Token 列表末尾必须有一个显式 `TOK_EOF`，测试约定它的原文为空字符串，位置为输入末尾。Token 游标停在此处。
-- `Location.file` 和源缓冲区由调用方保活。Token 和树节点复制文本。Scanner 拥有 Token 列表，Parser 借用该列表并拥有 `root`。单独调用 `parse_*` 成功时，调用者接收子树所有权。用 `tree_add` 挂接后由父节点负责释放。
+- `Location.file` 和源缓冲区由调用方保活。Scanner 拥有 Token 列表，Parser 借用该列表并拥有 AST 根 `root`。AST 节点复制文本，CST 叶子借用 Token。单独调用解析函数成功时，调用者接收子树所有权。挂接后由父节点负责释放。
+- 练习函数使用 `parser/rules.h` 中的 CST 接口。进入时游标指向当前规则的第一个 token，成功时停在下一枚未消费的 token。用 `parse_child` 挂非终结符，用 `cst_expect` 挂终结符。空产生式返回没有孩子的规则节点。独立测试 `parse_expression` 时，输入以 `TOK_EOF` 结束。
 - 测试使用有序子节点。节点的 `text` 存名字、运算符、字面量原文或空串，`type` 存声明或推断类型。数组维度保存在 `TypeInfo` 中。手工夹具的数据形式见 `tests/exercise_parser.c` 和 `tests/exercise_analyzer.c`。每个节点和符号独立拥有自己的类型对象。
 - Analyzer 借用语法树并拥有 `global`。作用域的 `children` 和 `symbols` 分别拥有子作用域和符号。空槽数组 `slots` 可供练习使用，冲突处理由你设计。若槽位拥有额外分配的数据，可提供 `destroy_slot` 释放它，避免重复释放符号。容量参数为初始容量，碰撞测试从 1 开始。
 - 节点上的 `symbol`、`scope` 是借用指针，应在销毁 Analyzer 前查看。独立练习时调用相应的 `*_destroy`，使用完整流程时统一调用 `pipeline_destroy`。诊断保留首个错误。各函数具体前置条件和所有权见同名头文件。

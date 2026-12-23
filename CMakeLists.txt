@@ -14,7 +14,8 @@ endif()
 add_library(minipcn_core STATIC
     common/base.c common/list.c common/token.c common/tree.c
     scanner/cursor.c scanner/scanner.c
-    parser/cst.c parser/cursor.c parser/parser.c
+    parser/cst.c parser/cursor.c parser/parser.c parser/exercises.c
+    parser/expression.c parser/statement.c parser/ast.c
     analyzer/scope.c analyzer/state.c analyzer/analyzer.c
     pipeline.c)
 target_include_directories(minipcn_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
