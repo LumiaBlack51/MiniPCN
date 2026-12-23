@@ -1,7 +1,7 @@
 #ifndef MINIPCN_PARSER_H
 #define MINIPCN_PARSER_H
 
-#include "parser/cursor.h"
+#include "parser/cst.h"
 
 /* All inputs and state are borrowed unless a transfer is stated.
  * Only STATUS_OK permits reading outputs. Source errors return STATUS_ERROR
@@ -12,6 +12,10 @@ Status parser_run(ParserState *state);
 
 /* Consume one program. Success transfers the new subtree to *out. */
 Status parse_program(ParserState *state, TreeNode **out);
+
+/* Parse one program into a concrete syntax tree and leave EOF current.
+ * On success, *out owns the tree and the input tokens must outlive it. */
+Status parse_program_cst(ParserState *state, CstNode **out);
 
 /* Consume one declaration. Success transfers the new subtree to *out. */
 Status parse_declaration(ParserState *state, TreeNode **out);

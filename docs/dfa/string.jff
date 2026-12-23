@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><!--Created with JFLAP 7.1.--><structure>
+	<type>fa</type>
+	<automaton>
+		<!--The list of states.-->
+		<state id="0" name="q0">
+			<x>123.0</x>
+			<y>74.0</y>
+			<initial/>
+		</state>
+		<state id="1" name="q1">
+			<x>278.0</x>
+			<y>123.0</y>
+		</state>
+		<state id="2" name="q2">
+			<x>655.0</x>
+			<y>336.0</y>
+		</state>
+		<state id="3" name="q3">
+			<x>964.0</x>
+			<y>463.0</y>
+		</state>
+		<state id="4" name="q4">
+			<x>1061.0</x>
+			<y>208.0</y>
+			<final/>
+		</state>
+		<state id="5" name="q5">
+			<x>555.0</x>
+			<y>582.0</y>
+		</state>
+		<!--The list of transitions.-->
+		<transition>
+			<from>5</from>
+			<to>3</to>
+			<read>'</read>
+		</transition>
+		<transition>
+			<from>5</from>
+			<to>3</to>
+			<read>"</read>
+		</transition>
+		<transition>
+			<from>1</from>
+			<to>4</to>
+			<read>"</read>
+		</transition>
+		<transition>
+			<from>5</from>
+			<to>3</to>
+			<read>n</read>
+		</transition>
+		<transition>
+			<from>2</from>
+			<to>5</to>
+			<read>\</read>
+		</transition>
+		<transition>
+			<from>2</from>
+			<to>2</to>
+			<read>any ascii character, except \</read>
+		</transition>
+		<transition>
+			<from>3</from>
+			<to>3</to>
+			<read>any ascii character, except \</read>
+		</transition>
+		<transition>
+			<from>3</from>
+			<to>4</to>
+			<read>"</read>
+		</transition>
+		<transition>
+			<from>5</from>
+			<to>3</to>
+			<read>t</read>
+		</transition>
+		<transition>
+			<from>0</from>
+			<to>1</to>
+			<read>"</read>
+		</transition>
+		<transition>
+			<from>5</from>
+			<to>3</to>
+			<read>0</read>
+		</transition>
+		<transition>
+			<from>5</from>
+			<to>3</to>
+			<read>r</read>
+		</transition>
+		<transition>
+			<from>5</from>
+			<to>3</to>
+			<read>\</read>
+		</transition>
+		<transition>
+			<from>3</from>
+			<to>5</to>
+			<read>\</read>
+		</transition>
+		<transition>
+			<from>1</from>
+			<to>2</to>
+			<read>any ascii character, except \</read>
+		</transition>
+		<transition>
+			<from>2</from>
+			<to>4</to>
+			<read>"</read>
+		</transition>
+		<transition>
+			<from>1</from>
+			<to>5</to>
+			<read>\</read>
+		</transition>
+	</automaton>
+</structure>

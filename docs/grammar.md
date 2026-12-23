@@ -1,0 +1,94 @@
+# MiniPCN CFG
+
+每次实现一个区域时，先为该区域的代表性规则推导 FIRST、FOLLOW 和 LL(1) 表，再写对应的 Parser 代码并用例子验证。推导 FOLLOW 时也要看其他区域如何引用这条规则。例如 `Expression` 后面的 `]` 来自下标规则，`;` 来自语句规则。
+
+## 1. 程序入口和变量声明
+
+对应 `parse_program` 和 `parse_declaration`。可以先推导 `Dimension`。看到 `[` 时继续读数组维度，看到 `;` 时结束。顶层的声明和函数定义共用「类型和名字」前缀，读完这两项后看 `(`、`[` 或 `;` 决定分支。
+
+```text
+Program -> TopLevel MoreTopLevels EOF
+MoreTopLevels -> TopLevel MoreTopLevels | NULL
+TopLevel -> AllType ID DeclarationTail
+DeclarationTail -> Dimension ; | ( ParaList ) Block
+AllType -> num | char | string | void
+Dimension -> [ TOK_INTEGER ] Dimension | NULL
+```
+
+First (Program) = num | char | string | void
+First (MoreTopLevels) = num | char | string | void | NULL
+First (TopLevel) = num | char | string | void
+First(DeclarationTail) = [ | ; | (
+First (AllType) = num | char | string | void
+First (Dimension) = [ | NULL
+
+Follow(Program) = $
+Follow(MoreTopLevels) = EOF
+Follow(TopLevel) = EOF | num | char | string | void
+Follow(DeclarationTail) = EOF | num | char | string | void
+Follow(AllType) = ID
+Follow(Dimension) = ;
+
+## 2. 函数定义和形参
+
+可以先推导 `ParaList` 和 `RestParaList`，覆盖 `()`、`(void)` 和逗号分隔的形参。实现时可先接上第 5 区的空 `Block`，跑通 `void main() {}`。
+
+```text
+ParaList -> BaseType ID RestParaList | void | NULL
+RestParaList -> , BaseType ID RestParaList | NULL
+Declaration → BaseType ID Dimension ';'
+BaseType    → num | char | string
+```
+
+
+
+## 3. 基本表达式、函数调用和下标
+
+可以先推导 `CALLINDEX` 和 `ArgList`，用 `a`、`f()`、`f(a, b)` 和 `a[i][j]` 检查各分支。读完 `ID` 后，看 `(`、`[` 或合法的后续 token 决定如何继续。
+
+```text
+Primary -> ID CALLINDEX | ( Expression ) | TOK_INTEGER | TOK_RATIONAL | TOK_STRING_LITERAL | TOK_CHARACTER
+CALLINDEX -> ( ArgList ) | Index
+Call -> ID ( ArgList )
+ArgList -> Expression RestArguments | NULL
+RestArguments -> , Expression RestArguments | NULL
+Index -> [ Expression ] RestIndex | NULL
+RestIndex -> [ Expression ] RestIndex | NULL
+```
+
+## 4. 运算符优先级和赋值
+
+对应 `parse_expression` 的各个优先级层。可以选 `AssignTail` 和 `RestTerm` 来推导，用 `a = b = c` 和 `a - b - c` 检查生成的树分别向右和向左结合。
+
+```text
+Expression -> Equality AssignTail
+AssignTail -> = Expression | NULL
+Equality -> Logic RestLogic
+RestLogic -> == Logic RestLogic | != Logic RestLogic | NULL
+Logic -> Relation RestRelation
+RestRelation -> > Relation RestRelation | >= Relation RestRelation | < Relation RestRelation | <= Relation RestRelation | NULL
+Relation -> Term RestTerm
+RestTerm -> + Term RestTerm | - Term RestTerm | NULL
+Term -> Factor RestFactor
+RestFactor -> * Factor RestFactor | / Factor RestFactor | // Factor RestFactor | NULL
+Factor -> - Factor | Primary
+```
+
+## 5. 块和语句
+
+对应 `parse_statement` 和块解析。可以先推导 `BlockBody`、`IfTail` 或 `ReturnValue`，从空块和表达式语句开始，再接上分支、循环、`break` 和 `return`。
+
+```text
+Block -> { BlockBody }
+BlockBody -> Declaration BlockBody | Statement BlockBody | NULL
+Statement -> ExpressionStatement | Ifstatement | WhileStatement | ForStatement | DoWhileStatement | Block | BreakStatement | ReturnStatement | ;
+ExpressionStatement -> Expression ;
+Ifstatement -> TOK_IF ( Expression ) Block IfTail
+IfTail -> NULL | elif (Expression) Block IfTail | else Block
+WhileStatement -> TOK_WHILE ( Expression ) Block
+ForStatement -> TOK_FOR ( Expression ; Expression ; Expression ) Block
+DoWhileStatement -> TOK_DO Block TOK_WHILE ( Expression ) ;
+BreakStatement -> TOK_BREAK ;
+ReturnStatement -> TOK_RETURN ReturnValue ;
+ReturnValue -> Expression | NULL
+```

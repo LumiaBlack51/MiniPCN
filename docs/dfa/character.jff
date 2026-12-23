@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><!--Created with JFLAP 7.1.--><structure>
+	<type>fa</type>
+	<automaton>
+		<!--The list of states.-->
+		<state id="0" name="q0">
+			<x>236.0</x>
+			<y>152.0</y>
+			<initial/>
+		</state>
+		<state id="1" name="q1">
+			<x>442.0</x>
+			<y>295.0</y>
+		</state>
+		<state id="2" name="q2">
+			<x>724.0</x>
+			<y>260.0</y>
+		</state>
+		<state id="3" name="q3">
+			<x>589.0</x>
+			<y>538.0</y>
+		</state>
+		<state id="4" name="q4">
+			<x>920.0</x>
+			<y>434.0</y>
+		</state>
+		<state id="5" name="q5">
+			<x>1204.0</x>
+			<y>327.0</y>
+			<final/>
+		</state>
+		<!--The list of transitions.-->
+		<transition>
+			<from>2</from>
+			<to>5</to>
+			<read>'</read>
+		</transition>
+		<transition>
+			<from>3</from>
+			<to>4</to>
+			<read>\</read>
+		</transition>
+		<transition>
+			<from>3</from>
+			<to>4</to>
+			<read>n</read>
+		</transition>
+		<transition>
+			<from>0</from>
+			<to>1</to>
+			<read>'</read>
+		</transition>
+		<transition>
+			<from>1</from>
+			<to>2</to>
+			<read>ascii character, except \</read>
+		</transition>
+		<transition>
+			<from>3</from>
+			<to>4</to>
+			<read>t</read>
+		</transition>
+		<transition>
+			<from>1</from>
+			<to>3</to>
+			<read>\</read>
+		</transition>
+		<transition>
+			<from>3</from>
+			<to>4</to>
+			<read>'</read>
+		</transition>
+		<transition>
+			<from>3</from>
+			<to>4</to>
+			<read>0</read>
+		</transition>
+		<transition>
+			<from>4</from>
+			<to>5</to>
+			<read>'</read>
+		</transition>
+		<transition>
+			<from>3</from>
+			<to>4</to>
+			<read>r</read>
+		</transition>
+		<transition>
+			<from>3</from>
+			<to>4</to>
+			<read>"</read>
+		</transition>
+	</automaton>
+</structure>
