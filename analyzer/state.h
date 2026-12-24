@@ -12,6 +12,8 @@ typedef struct
     Scope *current;
     size_t capacity;
     Diagnostic diag;
+    const TreeNode *function;
+    size_t loop_depth;
 } AnalyzerState;
 
 /* Initialize fresh state with a borrowed tree and positive initial capacity.
