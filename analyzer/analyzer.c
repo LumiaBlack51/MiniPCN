@@ -164,8 +164,8 @@ static Status analyze_children(AnalyzerState *state, TreeNode *node)
 
 Status analyzer_build_symbols(AnalyzerState *state)
 {
-    if (!state || !state->root || state->root->kind != NODE_PROGRAM ||
-        state->global || state->current)
+    if (!state || !state->root || state->root->kind != NODE_PROGRAM || state->global ||
+        state->current)
     {
         return STATUS_ERROR;
     }
@@ -284,11 +284,60 @@ Status analyzer_resolve(AnalyzerState *state, TreeNode *use)
     return STATUS_OK;
 }
 
+static Status check_node_type(AnalyzerState *state, TreeNode *node)
+{
+    if (node->kind == NODE_ASSIGN)
+    {
+        List *children = node->children;
+        const ListNode *firstnode = list_first(children);
+        TreeNode *first = list_item(firstnode);
+        NodeKind type = first->kind;
+        if (type != NODE_NAME && (type != NODE_INDEX || first->type->rank == 0))
+        {
+            return STATUS_ERROR;
+        }
+        const ListNode *restnode = list_next(firstnode);
+        TreeNode *second = list_item(restnode);
+        check_node_type(state, first);
+        check_node_type(state, second);
+        if (first->type != second ->type)
+        {
+            return STATUS_ERROR;
+        }
+        node->type = first->type;
+    }
+    else if (node->kind == NODE_BINARY)
+    {
+    }
+    else if (node->kind == NODE_UNARY)
+    {
+    }
+    else if (node->kind == NODE_NAME)
+    {
+    }
+    else if (node->kind == NODE_INDEX)
+    {
+    }
+    else if (node->kind == NODE_CHARACTER)
+    {
+    }
+    else if (node->kind == NODE_INTEGER)
+    {
+    }
+    else if (node->kind == NODE_CHARACTER)
+    {
+    }
+    else if (node->kind == NODE_STRING)
+    {
+    }
+    else if (node->kind == NODE_CALL)
+    {
+    }
+}
+
 Status analyzer_check_types(AnalyzerState *state)
 {
-    (void)state;
-    /* TODO: analyzer_check_types */
-    return STATUS_NOT_IMPLEMENTED;
+    List *children = state->root->children;
 }
 
 Status analyzer_check_function(AnalyzerState *state, TreeNode *node)
