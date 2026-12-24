@@ -142,17 +142,71 @@ Status analyzer_lookup(AnalyzerState *state, const char *name, Symbol **out)
 
 Status analyzer_build_symbols(AnalyzerState *state)
 {
-    (void)state;
-    /* TODO: analyzer_build_symbols */
-    return STATUS_NOT_IMPLEMENTED;
+    if (!state)
+        return STATUS_ERROR;
+    analyzer_open_scope(state, "Global");
+
+    const ListNode *statement = list_first(state->root->children);
+    while (statement)
+    {
+        TreeNode *tree_node = list_item(statement);
+        NodeKind kind = tree_node->kind;
+        Symbol *symbol;
+        if (kind == NODE_VARIABLE)
+        {
+            if (tree_node->type->rank == 0)
+            {
+                symbol =
+                    symbol_create(tree_node->text, SYMBOL_VARIABLE, tree_node->type, tree_node->at);
+            }
+            else
+            {
+                symbol =
+                    symbol_create(tree_node->text, SYMBOL_ARRAY, tree_node->type, tree_node->at);
+            }
+            analyzer_insert(state, symbol);
+        }
+        else if (kind == NODE_FUNCTION)
+        {
+            symbol =
+                symbol_create(tree_node->text, SYMBOL_FUNCTION, tree_node->type, tree_node->at);
+            analyzer_insert(state, symbol);
+        }
+        else if (kind == NODE_PARAMETER)
+        {
+            symbol =
+                symbol_create(tree_node->text, SYMBOL_PARAMETER, tree_node->type, tree_node->at);
+            analyzer_insert(state, symbol);
+        }
+        else if (kind == NODE_CALL || kind == NODE_NAME)
+        {
+            analyzer_resolve(state, list_item(statement));
+        }
+        statement =
+    }
+    return STATUS_OK;
 }
 
 Status analyzer_resolve(AnalyzerState *state, TreeNode *use)
 {
-    (void)state;
-    (void)use;
-    /* TODO: analyzer_resolve */
-    return STATUS_NOT_IMPLEMENTED;
+    if (!state || !use)
+    {
+        return STATUS_ERROR;
+    }
+    Symbol *same;
+    Status status = analyzer_lookup(state, use->text, &same);
+    if (status != STATUS_OK)
+    {
+        return STATUS_ERROR;
+    }
+    if (same)
+    {
+        use->symbol = same;
+        symbol_add_reference(same, use->at);
+        return STATUS_OK;
+    }
+
+    return STATUS_ERROR;
 }
 
 Status analyzer_check_types(AnalyzerState *state)
