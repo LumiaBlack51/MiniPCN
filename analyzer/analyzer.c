@@ -27,22 +27,23 @@ Status analyzer_hash(const char *name, size_t capacity, size_t *out)
 
 Status analyzer_open_scope(AnalyzerState *state, const char *label)
 {
-    Scope *backup = state->current;
-    state->current = scope_create(label, state->capacity);
-    if (!state->current)
+    if (!state || !label || !state->capacity || (!state->current && state->global))
     {
-        scope_destroy(state->current);
         return STATUS_ERROR;
     }
-    if (backup == NULL)
+
+    Scope *parent = state->current;
+    Scope *scope = scope_create(label, state->capacity);
+    scope->parent = parent;
+    if (parent)
     {
-        state->global = state->current;
+        list_append(parent->children, scope);
     }
     else
     {
-        list_append(backup->children, state->current);
+        state->global = scope;
     }
-    state->current->parent = backup;
+    state->current = scope;
     return STATUS_OK;
 }
 
@@ -66,10 +67,16 @@ Status analyzer_insert(AnalyzerState *state, Symbol *symbol)
         return STATUS_ERROR;
     if (!(state->current->slots))
         return STATUS_ERROR;
-    Symbol *temp = NULL;
-    analyzer_lookup_local(state->current, symbol->name, &temp);
-    if (temp)
-        return STATUS_ERROR;
+    Symbol *existing;
+    status = analyzer_lookup_local(state->current, symbol->name, &existing);
+    if (status != STATUS_OK)
+    {
+        return status;
+    }
+    if (existing)
+    {
+        return analyzer_error(state, symbol->declared, "duplicate declaration");
+    }
     List *bucket = scope_ensure_bucket(state->current, hash);
     list_append(bucket, symbol);
     symbol->owner = state->current;
@@ -139,124 +146,120 @@ Status analyzer_lookup(AnalyzerState *state, const char *name, Symbol **out)
     *out = NULL;
     return STATUS_OK;
 }
+
 static Status analyze_node(AnalyzerState *state, TreeNode *node);
+
+static Status analyze_children(AnalyzerState *state, TreeNode *node)
+{
+    for (const ListNode *it = list_first(node->children); it; it = list_next(it))
+    {
+        Status status = analyze_node(state, list_item(it));
+        if (status != STATUS_OK)
+        {
+            return status;
+        }
+    }
+    return STATUS_OK;
+}
 
 Status analyzer_build_symbols(AnalyzerState *state)
 {
-    if (!state)
-        return STATUS_ERROR;
-    analyzer_open_scope(state, "Global");
-
-    const ListNode *statement = list_first(state->root->children);
-    while (statement)
+    if (!state || !state->root || state->root->kind != NODE_PROGRAM ||
+        state->global || state->current)
     {
-        TreeNode *tree_node = list_item(statement);
-        NodeKind kind = tree_node->kind;
-        Symbol *symbol;
-        analyze_node(state, tree_node);
-        statement = list_next(statement);
+        return STATUS_ERROR;
     }
-    return STATUS_OK;
+    Status status = analyzer_open_scope(state, "Global");
+    if (status != STATUS_OK)
+    {
+        return status;
+    }
+    return analyze_children(state, state->root);
+}
+
+static Status declare_symbol(AnalyzerState *state, const TreeNode *node, SymbolKind kind)
+{
+    const TypeInfo *type = node->type;
+    TypeInfo *copy = type ? type_create(type->base, type->rank, type->sizes) : NULL;
+    Symbol *symbol = symbol_create(node->text, kind, copy, node->at);
+    Status status = analyzer_insert(state, symbol);
+    if (status != STATUS_OK)
+    {
+        symbol_destroy(symbol);
+    }
+    return status;
 }
 
 static Status analyze_node(AnalyzerState *state, TreeNode *node)
 {
     if (node->kind == NODE_FUNCTION)
     {
-        Symbol *same;
-        Status status = analyzer_lookup(state, node->text, &same);
+        Status status = declare_symbol(state, node, SYMBOL_FUNCTION);
         if (status != STATUS_OK)
         {
-            return STATUS_ERROR;
+            return status;
         }
-        if (same)
+        status = analyzer_open_scope(state, node->text);
+        if (status != STATUS_OK)
         {
-            return STATUS_ERROR;
+            return status;
         }
-        Symbol *symbol = symbol_create(node->text, SYMBOL_FUNCTION, node->type, node->at);
-        analyzer_insert(state, symbol);
 
-        analyzer_open_scope(state, node->text);
-        const ListNode *statement = list_first(node->children);
-        while (statement)
+        for (const ListNode *it = list_first(node->children); it; it = list_next(it))
         {
-            TreeNode *tree_node = list_item(statement);
-            NodeKind kind = tree_node->kind;
-            Symbol *symbol;
-            if (kind == NODE_PARAMETER)
+            TreeNode *child = list_item(it);
+            if (child->kind == NODE_PARAMETER)
             {
-                symbol = symbol_create(tree_node->text, SYMBOL_PARAMETER, tree_node->type,
-                                       tree_node->at);
-                analyzer_insert(state, symbol);
+                status = declare_symbol(state, child, SYMBOL_PARAMETER);
             }
-            else if (kind == NODE_BLOCK)
+            else if (child->kind == NODE_BLOCK)
             {
-                const ListNode *substatement = list_first(tree_node->children);
-                while (substatement)
-                {
-                    analyze_node(state, list_item(substatement));
-                    substatement = list_next(substatement);
-                }
+                status = analyze_children(state, child);
             }
             else
             {
-                return STATUS_ERROR;
+                status = STATUS_ERROR;
             }
-            statement = list_next(statement);
+            if (status != STATUS_OK)
+            {
+                break;
+            }
         }
-        analyzer_close_scope(state);
+        Status close_status = analyzer_close_scope(state);
+        return status == STATUS_OK ? close_status : status;
     }
-    else
+
+    if (node->kind == NODE_VARIABLE)
     {
-        if (node->kind == NODE_BLOCK)
+        if (!node->type)
         {
-            analyzer_open_scope(state, "block");
+            return STATUS_ERROR;
         }
-        else if (node->kind == NODE_NAME || node->kind == NODE_CALL)
+        SymbolKind kind = node->type->rank ? SYMBOL_ARRAY : SYMBOL_VARIABLE;
+        return declare_symbol(state, node, kind);
+    }
+
+    if (node->kind == NODE_BLOCK)
+    {
+        Status status = analyzer_open_scope(state, "block");
+        if (status != STATUS_OK)
         {
-            Status status = analyzer_resolve(state, node);
-            if (status != STATUS_OK)
-            {
-                return status;
-            }
+            return status;
         }
-        else if (node->kind == NODE_VARIABLE)
+        status = analyze_children(state, node);
+        Status close_status = analyzer_close_scope(state);
+        return status == STATUS_OK ? close_status : status;
+    }
+
+    if (node->kind == NODE_NAME || node->kind == NODE_CALL)
+    {
+        Status status = analyzer_resolve(state, node);
+        if (status != STATUS_OK)
         {
-            Symbol *same;
-            Status status = analyzer_lookup_local(state->current, node->text, &same);
-            if (status != STATUS_OK)
-            {
-                return STATUS_ERROR;
-            }
-            if (same)
-            {
-                return STATUS_ERROR;
-            }
-            Symbol *symbol;
-            if (node->type->rank == 0)
-            {
-                symbol = symbol_create(node->text, SYMBOL_VARIABLE, node->type, node->at);
-            }
-            else
-            {
-                symbol = symbol_create(node->text, SYMBOL_ARRAY, node->type, node->at);
-            }
-            analyzer_insert(state, symbol);
-        }
-        // process children
-        List *children = node->children;
-        const ListNode *pos = list_first(children);
-        while (pos)
-        {
-            analyze_node(state, list_item(pos));
-            pos = list_next(pos);
-        }
-        if (node->kind == NODE_BLOCK)
-        {
-            analyzer_close_scope(state);
+            return status;
         }
     }
-    return STATUS_OK;
+    return analyze_children(state, node);
 }
 
 Status analyzer_resolve(AnalyzerState *state, TreeNode *use)
@@ -265,20 +268,20 @@ Status analyzer_resolve(AnalyzerState *state, TreeNode *use)
     {
         return STATUS_ERROR;
     }
-    Symbol *same;
-    Status status = analyzer_lookup(state, use->text, &same);
+    Symbol *symbol;
+    Status status = analyzer_lookup(state, use->text, &symbol);
     if (status != STATUS_OK)
     {
-        return STATUS_ERROR;
+        return status;
     }
-    if (same)
+    if (!symbol)
     {
-        use->symbol = same;
-        symbol_add_reference(same, use->at);
-        return STATUS_OK;
+        return analyzer_error(state, use->at, "undeclared identifier");
     }
 
-    return STATUS_ERROR;
+    use->symbol = symbol;
+    symbol_add_reference(symbol, use->at);
+    return STATUS_OK;
 }
 
 Status analyzer_check_types(AnalyzerState *state)
