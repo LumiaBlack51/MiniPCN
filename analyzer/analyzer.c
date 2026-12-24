@@ -139,6 +139,7 @@ Status analyzer_lookup(AnalyzerState *state, const char *name, Symbol **out)
     *out = NULL;
     return STATUS_OK;
 }
+static Status analyze_node(AnalyzerState *state, TreeNode *node);
 
 Status analyzer_build_symbols(AnalyzerState *state)
 {
@@ -152,37 +153,108 @@ Status analyzer_build_symbols(AnalyzerState *state)
         TreeNode *tree_node = list_item(statement);
         NodeKind kind = tree_node->kind;
         Symbol *symbol;
-        if (kind == NODE_VARIABLE)
+        analyze_node(state, tree_node);
+        statement = list_next(statement);
+    }
+    return STATUS_OK;
+}
+
+static Status analyze_node(AnalyzerState *state, TreeNode *node)
+{
+    if (node->kind == NODE_FUNCTION)
+    {
+        Symbol *same;
+        Status status = analyzer_lookup(state, node->text, &same);
+        if (status != STATUS_OK)
         {
-            if (tree_node->type->rank == 0)
+            return STATUS_ERROR;
+        }
+        if (same)
+        {
+            return STATUS_ERROR;
+        }
+        Symbol *symbol = symbol_create(node->text, SYMBOL_FUNCTION, node->type, node->at);
+        analyzer_insert(state, symbol);
+
+        analyzer_open_scope(state, node->text);
+        const ListNode *statement = list_first(node->children);
+        while (statement)
+        {
+            TreeNode *tree_node = list_item(statement);
+            NodeKind kind = tree_node->kind;
+            Symbol *symbol;
+            if (kind == NODE_PARAMETER)
             {
-                symbol =
-                    symbol_create(tree_node->text, SYMBOL_VARIABLE, tree_node->type, tree_node->at);
+                symbol = symbol_create(tree_node->text, SYMBOL_PARAMETER, tree_node->type,
+                                       tree_node->at);
+                analyzer_insert(state, symbol);
+            }
+            else if (kind == NODE_BLOCK)
+            {
+                const ListNode *substatement = list_first(tree_node->children);
+                while (substatement)
+                {
+                    analyze_node(state, list_item(substatement));
+                    substatement = list_next(substatement);
+                }
             }
             else
             {
-                symbol =
-                    symbol_create(tree_node->text, SYMBOL_ARRAY, tree_node->type, tree_node->at);
+                return STATUS_ERROR;
+            }
+            statement = list_next(statement);
+        }
+        analyzer_close_scope(state);
+    }
+    else
+    {
+        if (node->kind == NODE_BLOCK)
+        {
+            analyzer_open_scope(state, "block");
+        }
+        else if (node->kind == NODE_NAME || node->kind == NODE_CALL)
+        {
+            Status status = analyzer_resolve(state, node);
+            if (status != STATUS_OK)
+            {
+                return status;
+            }
+        }
+        else if (node->kind == NODE_VARIABLE)
+        {
+            Symbol *same;
+            Status status = analyzer_lookup_local(state->current, node->text, &same);
+            if (status != STATUS_OK)
+            {
+                return STATUS_ERROR;
+            }
+            if (same)
+            {
+                return STATUS_ERROR;
+            }
+            Symbol *symbol;
+            if (node->type->rank == 0)
+            {
+                symbol = symbol_create(node->text, SYMBOL_VARIABLE, node->type, node->at);
+            }
+            else
+            {
+                symbol = symbol_create(node->text, SYMBOL_ARRAY, node->type, node->at);
             }
             analyzer_insert(state, symbol);
         }
-        else if (kind == NODE_FUNCTION)
+        // process children
+        List *children = node->children;
+        const ListNode *pos = list_first(children);
+        while (pos)
         {
-            symbol =
-                symbol_create(tree_node->text, SYMBOL_FUNCTION, tree_node->type, tree_node->at);
-            analyzer_insert(state, symbol);
+            analyze_node(state, list_item(pos));
+            pos = list_next(pos);
         }
-        else if (kind == NODE_PARAMETER)
+        if (node->kind == NODE_BLOCK)
         {
-            symbol =
-                symbol_create(tree_node->text, SYMBOL_PARAMETER, tree_node->type, tree_node->at);
-            analyzer_insert(state, symbol);
+            analyzer_close_scope(state);
         }
-        else if (kind == NODE_CALL || kind == NODE_NAME)
-        {
-            analyzer_resolve(state, list_item(statement));
-        }
-        statement =
     }
     return STATUS_OK;
 }
